@@ -1,0 +1,2425 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cắt & Tách PDF — Trực quan như iLovePDF</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Client-side PDF & ZIP libraries -->
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+
+  <style>
+    :root {
+      --primary: #e5322d;
+      --primary-hover: #c9241f;
+      --primary-soft: #fdecea;
+      --bg: #f5f5fa;
+      --surface: #ffffff;
+      --border: #e2e4ec;
+      --border-strong: #cfd3e0;
+      --text: #33333b;
+      --text-muted: #6e6e7a;
+      --success: #16a34a;
+      --success-soft: #dcfce7;
+      --shadow-sm: 0 2px 8px rgba(24, 24, 36, 0.06);
+      --shadow-md: 0 8px 24px rgba(24, 24, 36, 0.08);
+      --shadow-lg: 0 16px 40px rgba(24, 24, 36, 0.14);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --sidebar-width: 360px;
+      --header-height: 60px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Header */
+    .header {
+      height: var(--header-height);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: var(--primary);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 16px;
+      box-shadow: 0 3px 8px rgba(229, 50, 45, 0.28);
+    }
+
+    .brand-text {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-text span {
+      color: var(--primary);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .privacy-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      background: var(--bg);
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    .privacy-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-ghost:hover {
+      background: var(--bg);
+      border-color: var(--text-muted);
+    }
+
+    /* Screen 1: Upload Hero */
+    .upload-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px 64px;
+      text-align: center;
+    }
+
+    .hero-title {
+      font-size: clamp(28px, 4vw, 42px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+
+    .hero-subtitle {
+      font-size: 17px;
+      color: var(--text-muted);
+      max-width: 600px;
+      line-height: 1.55;
+      margin-bottom: 34px;
+    }
+
+    .dropzone {
+      width: 100%;
+      max-width: 620px;
+      background: var(--surface);
+      border: 2px dashed var(--border-strong);
+      border-radius: 20px;
+      padding: 52px 32px;
+      transition: all 0.2s ease;
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      position: relative;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--primary);
+      background: #fff9f9;
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .dropzone-icon {
+      width: 68px;
+      height: 68px;
+      border-radius: 18px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 22px;
+    }
+
+    .btn-select-file {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: var(--primary);
+      color: #fff;
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      padding: 18px 42px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(229, 50, 45, 0.28);
+      transition: all 0.18s ease;
+    }
+
+    .btn-select-file:hover {
+      background: var(--primary-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px rgba(229, 50, 45, 0.34);
+    }
+
+    .drop-hint {
+      margin-top: 16px;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .feature-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 32px;
+      max-width: 660px;
+    }
+
+    .feature-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .feature-pill svg {
+      color: var(--primary);
+      flex-shrink: 0;
+    }
+
+    /* Screen 2: Workspace (iLovePDF Split Layout) */
+    .workspace {
+      flex: 1;
+      display: none;
+      min-height: calc(100vh - var(--header-height));
+    }
+
+    .workspace.active {
+      display: flex;
+    }
+
+    /* Left Preview Area */
+    .preview-pane {
+      flex: 1;
+      padding: 24px 28px 48px;
+      overflow-y: auto;
+      max-height: calc(100vh - var(--header-height));
+    }
+
+    .file-toolbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin-bottom: 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .file-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .pdf-badge {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 800;
+      font-size: 11px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.04em;
+      flex-shrink: 0;
+    }
+
+    .file-name {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 340px;
+    }
+
+    .file-stats {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Range Visual Groups (like iLovePDF Range Mode) */
+    .ranges-preview-container {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .range-group-box {
+      background: rgba(255, 255, 255, 0.65);
+      border: 2px dashed var(--border-strong);
+      border-radius: 16px;
+      padding: 18px 20px 22px;
+      transition: border-color 0.15s ease;
+    }
+
+    .range-group-box.invalid {
+      border-color: var(--primary);
+      background: #fff7f7;
+    }
+
+    .range-group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .range-group-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .range-color-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .range-group-meta {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .range-cards-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .range-ellipsis {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 0 8px;
+      gap: 4px;
+    }
+
+    .range-ellipsis-dots {
+      font-size: 24px;
+      letter-spacing: 3px;
+      line-height: 1;
+      color: var(--border-strong);
+    }
+
+    /* Pages Grid (Extract Mode & All Pages) */
+    .pages-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(154px, 1fr));
+      gap: 18px;
+    }
+
+    .page-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 12px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      transition: all 0.16s ease;
+      box-shadow: var(--shadow-sm);
+      user-select: none;
+    }
+
+    .page-card.selectable {
+      cursor: pointer;
+    }
+
+    .page-card.selectable:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-md);
+    }
+
+    .page-card.selected {
+      border-color: var(--success);
+      background: #f8fff9;
+      box-shadow: 0 4px 14px rgba(22, 163, 74, 0.14);
+    }
+
+    .page-card.in-range {
+      border-color: var(--primary);
+      background: #fffafa;
+    }
+
+    .page-card.dimmed {
+      opacity: 0.48;
+    }
+
+    .page-thumb-wrap {
+      width: 100%;
+      aspect-ratio: 1 / 1.414;
+      background: #f1f2f6;
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #eceef4;
+      position: relative;
+    }
+
+    .page-thumb-wrap canvas {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      display: block;
+    }
+
+    .thumb-placeholder {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .page-number-label {
+      margin-top: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* Checkmark badge on selected cards */
+    .check-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 2px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 3;
+      transition: all 0.15s ease;
+      color: transparent;
+    }
+
+    .page-card.selected .check-badge {
+      background: var(--success);
+      border-color: var(--success);
+      color: #fff;
+    }
+
+    /* Zoom button on thumbnail */
+    .zoom-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: rgba(51, 51, 59, 0.78);
+      color: #fff;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.15s ease, background 0.15s ease;
+      z-index: 4;
+    }
+
+    .page-card:hover .zoom-btn {
+      opacity: 1;
+    }
+
+    .zoom-btn:hover {
+      background: var(--primary);
+    }
+
+    /* Right Sidebar */
+    .sidebar {
+      width: var(--sidebar-width);
+      flex-shrink: 0;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - var(--header-height));
+      box-shadow: -4px 0 18px rgba(0, 0, 0, 0.03);
+    }
+
+    .sidebar-header {
+      padding: 18px 22px 14px;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+    }
+
+    .sidebar-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    /* Main Mode Tabs (iLovePDF style) */
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--border);
+      background: #fafafc;
+    }
+
+    .mode-tab {
+      border: none;
+      background: transparent;
+      padding: 15px 12px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 3px solid transparent;
+      transition: all 0.15s ease;
+    }
+
+    .mode-tab:hover {
+      color: var(--text);
+      background: #f3f4f8;
+    }
+
+    .mode-tab.active {
+      color: var(--primary);
+      background: var(--surface);
+      border-bottom-color: var(--primary);
+    }
+
+    .sidebar-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Segmented sub-tabs */
+    .sub-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+    }
+
+    .sub-tab {
+      border: none;
+      background: transparent;
+      padding: 9px 10px;
+      border-radius: 7px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .sub-tab.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .section-label {
+      font-size: 12.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    /* Range Item Box */
+    .ranges-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .range-item {
+      background: #fafafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      transition: border-color 0.15s ease;
+    }
+
+    .range-item.invalid {
+      border-color: var(--primary);
+      background: #fff8f8;
+    }
+
+    .range-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .range-item-label {
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .btn-remove-range {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-remove-range:hover {
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .range-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .input-group label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .input-field {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--surface);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input-field:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(229, 50, 45, 0.12);
+    }
+
+    .range-error-msg {
+      margin-top: 7px;
+      font-size: 12px;
+      color: var(--primary);
+      font-weight: 500;
+    }
+
+    .btn-add-range {
+      width: 100%;
+      padding: 10px 14px;
+      background: transparent;
+      border: 1.5px dashed var(--primary);
+      color: var(--primary);
+      border-radius: 9px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-add-range:hover {
+      background: var(--primary-soft);
+    }
+
+    /* Checkbox row */
+    .checkbox-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: #fafafc;
+      border: 1px solid var(--border);
+      padding: 12px 13px;
+      border-radius: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-card input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--primary);
+      margin-top: 2px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .checkbox-text {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    .checkbox-sub {
+      display: block;
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Info Box */
+    .info-box {
+      background: #f0f7ff;
+      border: 1px solid #cce3ff;
+      color: #1e4b85;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .info-box strong {
+      font-weight: 700;
+    }
+
+    .quick-select-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-small {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 7px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-small:hover {
+      background: var(--bg);
+      border-color: var(--text-muted);
+    }
+
+    /* Sidebar Footer CTA */
+    .sidebar-footer {
+      padding: 16px 22px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .summary-line {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      text-align: center;
+      line-height: 1.45;
+    }
+
+    .summary-line strong {
+      color: var(--text);
+    }
+
+    .btn-process {
+      width: 100%;
+      padding: 16px 20px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 11px;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 6px 18px rgba(229, 50, 45, 0.28);
+      transition: all 0.16s ease;
+    }
+
+    .btn-process:hover:not(:disabled) {
+      background: var(--primary-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 22px rgba(229, 50, 45, 0.35);
+    }
+
+    .btn-process:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* Progress bar inside sidebar footer */
+    .progress-wrap {
+      display: none;
+      margin-top: 10px;
+    }
+
+    .progress-wrap.active {
+      display: block;
+    }
+
+    .progress-bar-bg {
+      height: 6px;
+      background: var(--bg);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 0.2s ease;
+    }
+
+    .progress-text {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    /* Modals (Preview & Success) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 20, 30, 0.62);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
+
+    .modal-backdrop.active {
+      display: flex;
+    }
+
+    .modal-card {
+      background: var(--surface);
+      border-radius: 16px;
+      max-width: 90vw;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: var(--shadow-lg);
+      animation: popIn 0.18s ease-out;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .modal-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .modal-close {
+      background: var(--bg);
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text);
+    }
+
+    .modal-close:hover {
+      background: var(--border);
+    }
+
+    .modal-body {
+      padding: 20px;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #ebedf3;
+    }
+
+    .modal-body canvas {
+      max-width: 100%;
+      height: auto;
+      box-shadow: var(--shadow-md);
+      background: #fff;
+      border-radius: 4px;
+    }
+
+    /* Success Modal */
+    .success-modal-card {
+      width: 100%;
+      max-width: 440px;
+      padding: 34px 28px 28px;
+      text-align: center;
+    }
+
+    .success-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: var(--success-soft);
+      color: var(--success);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 18px;
+    }
+
+    .success-title {
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .success-desc {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-bottom: 24px;
+    }
+
+    .success-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #24242c;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 500;
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 200;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.error {
+      background: var(--primary);
+    }
+
+    /* Spinner */
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .workspace.active {
+        flex-direction: column;
+      }
+
+      .preview-pane {
+        max-height: none;
+        padding: 18px 16px 24px;
+      }
+
+      .sidebar {
+        width: 100%;
+        max-height: none;
+        border-left: none;
+        border-top: 1px solid var(--border);
+      }
+
+      .privacy-badge {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <header class="header">
+    <div class="brand" id="brandReset" title="Quay về màn hình chọn file">
+      <div class="brand-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="6" cy="6" r="3"></circle>
+          <circle cx="6" cy="18" r="3"></circle>
+          <line x1="20" y1="4" x2="8.12" y2="15.88"></line>
+          <line x1="14.47" y1="14.48" x2="20" y2="20"></line>
+          <line x1="8.12" y1="8.12" x2="12" y2="12"></line>
+        </svg>
+      </div>
+      <div class="brand-text">Cắt<span>PDF</span></div>
+    </div>
+
+    <div class="header-actions">
+      <div class="privacy-badge">
+        <span class="privacy-dot"></span>
+        Xử lý 100% cục bộ trên trình duyệt
+      </div>
+      <button class="btn-ghost" id="btnChangeFileTop" style="display: none;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="17 8 12 3 7 8"></polyline>
+          <line x1="12" y1="3" x2="12" y2="15"></line>
+        </svg>
+        Chọn file khác
+      </button>
+    </div>
+  </header>
+
+  <!-- Hidden File Input -->
+  <input type="file" id="fileInput" accept="application/pdf,.pdf" style="display: none;" />
+
+  <!-- Screen 1: Upload Hero -->
+  <main class="upload-screen" id="uploadScreen">
+    <h1 class="hero-title">Tách file PDF</h1>
+    <p class="hero-subtitle">
+      Cắt một khoảng trang bất kỳ hoặc tách toàn bộ file PDF thành từng trang riêng lẻ chỉ trong vài giây — trực quan, nhanh chóng và không tải dữ liệu lên máy chủ.
+    </p>
+
+    <div class="dropzone" id="dropzone">
+      <div class="dropzone-icon">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <line x1="12" y1="18" x2="12" y2="12"></line>
+          <polyline points="9 15 12 12 15 15"></polyline>
+        </svg>
+      </div>
+      <button type="button" class="btn-select-file" id="btnSelectFile">
+        Chọn tệp PDF
+      </button>
+      <p class="drop-hint">hoặc kéo và thả tệp PDF vào đây</p>
+    </div>
+
+    <div class="feature-pills">
+      <div class="feature-pill">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        Xem trước hình thu nhỏ từng trang
+      </div>
+      <div class="feature-pill">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        Cắt nhiều khoảng trang &amp; gộp tùy chọn
+      </div>
+      <div class="feature-pill">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        Tách từng trang riêng lẻ (xuất ZIP)
+      </div>
+    </div>
+  </main>
+
+  <!-- Screen 2: Split Workspace -->
+  <section class="workspace" id="workspace">
+    <!-- Left Preview Area -->
+    <div class="preview-pane" id="previewPane">
+      <div class="file-toolbar">
+        <div class="file-meta">
+          <span class="pdf-badge">PDF</span>
+          <div>
+            <div class="file-name" id="fileNameDisplay">tailieu.pdf</div>
+            <div class="file-stats" id="fileStatsDisplay">0 trang • 0 KB</div>
+          </div>
+        </div>
+        <div class="toolbar-right" id="toolbarHint">
+          <span style="font-size: 13px; color: var(--text-muted);">Di chuột vào trang và bấm biểu tượng kính lúp để phóng to</span>
+        </div>
+      </div>
+
+      <!-- Dynamic preview content rendered here -->
+      <div id="previewContent"></div>
+    </div>
+
+    <!-- Right Control Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h2 class="sidebar-title">Tách PDF</h2>
+      </div>
+
+      <!-- Main Mode Tabs -->
+      <div class="mode-tabs">
+        <button type="button" class="mode-tab active" data-mode="range" id="tabRange">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="7" height="16" rx="1.5"></rect>
+            <rect x="14" y="4" width="7" height="16" rx="1.5"></rect>
+          </svg>
+          Theo khoảng
+        </button>
+        <button type="button" class="mode-tab" data-mode="pages" id="tabPages">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+          </svg>
+          Tách trang
+        </button>
+      </div>
+
+      <!-- Sidebar Body -->
+      <div class="sidebar-body">
+        <!-- MODE 1: BY RANGE (cat_khoang_trang) -->
+        <div id="panelRange" style="display: flex; flex-direction: column; gap: 16px;">
+          <div>
+            <span class="section-label">Chế độ khoảng</span>
+            <div class="sub-tabs">
+              <button type="button" class="sub-tab active" id="subCustomRange">Tùy chỉnh</button>
+              <button type="button" class="sub-tab" id="subFixedRange">Cố định</button>
+            </div>
+          </div>
+
+          <!-- Custom Ranges -->
+          <div id="customRangeSection" style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="ranges-list" id="rangesList"></div>
+            <button type="button" class="btn-add-range" id="btnAddRange">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              Thêm khoảng trang
+            </button>
+          </div>
+
+          <!-- Fixed Range -->
+          <div id="fixedRangeSection" style="display: none; flex-direction: column; gap: 12px;">
+            <div class="input-group">
+              <label for="fixedStepInput">Tách mỗi bao nhiêu trang thành 1 file?</label>
+              <input type="number" id="fixedStepInput" class="input-field" min="1" value="1" />
+            </div>
+            <div class="info-box" id="fixedRangeInfo">
+              File PDF sẽ được chia thành các phần đều nhau.
+            </div>
+          </div>
+
+          <!-- Merge option -->
+          <label class="checkbox-card" id="mergeRangesWrap">
+            <input type="checkbox" id="chkMergeRanges" />
+            <div class="checkbox-text">
+              Gộp tất cả khoảng vào 1 file PDF
+              <span class="checkbox-sub">Nếu bỏ chọn khi có nhiều khoảng, các file sẽ được nén thành ZIP.</span>
+            </div>
+          </label>
+
+          <!-- Output filename -->
+          <div class="input-group">
+            <label for="rangeOutputName">Tên file đầu ra</label>
+            <input type="text" id="rangeOutputName" class="input-field" value="ketqua.pdf" placeholder="ketqua.pdf" />
+          </div>
+        </div>
+
+        <!-- MODE 2: EXTRACT PAGES (tach_tung_trang) -->
+        <div id="panelPages" style="display: none; flex-direction: column; gap: 16px;">
+          <div>
+            <span class="section-label">Chế độ tách trang</span>
+            <div class="sub-tabs">
+              <button type="button" class="sub-tab active" id="subAllPages">Tất cả trang</button>
+              <button type="button" class="sub-tab" id="subSelectPages">Chọn trang</button>
+            </div>
+          </div>
+
+          <!-- All Pages Info -->
+          <div id="allPagesSection">
+            <div class="info-box" id="allPagesInfo">
+              Mỗi trang của file PDF sẽ được tách thành một file riêng biệt (<strong>trang_1.pdf</strong>, <strong>trang_2.pdf</strong>, ...) và đóng gói gọn gàng trong 1 file ZIP.
+            </div>
+          </div>
+
+          <!-- Select Pages Controls -->
+          <div id="selectPagesSection" style="display: none; flex-direction: column; gap: 12px;">
+            <div class="input-group">
+              <label for="pagesExpressionInput">Trang cần trích xuất (bấm ảnh hoặc nhập số)</label>
+              <input type="text" id="pagesExpressionInput" class="input-field" placeholder="Ví dụ: 1, 3-5, 8" />
+            </div>
+            <div class="quick-select-row">
+              <button type="button" class="btn-small" id="btnSelectAllPages">Chọn tất cả</button>
+              <button type="button" class="btn-small" id="btnClearAllPages">Bỏ chọn</button>
+            </div>
+            <label class="checkbox-card">
+              <input type="checkbox" id="chkMergeSelectedPages" />
+              <div class="checkbox-text">
+                Gộp các trang đã chọn thành 1 file PDF
+                <span class="checkbox-sub">Bỏ chọn để lưu từng trang riêng lẻ trong file ZIP.</span>
+              </div>
+            </label>
+          </div>
+
+          <!-- Output filename for Extract Pages -->
+          <div class="input-group">
+            <label for="pagesOutputName">Tên file / thư mục ZIP đầu ra</label>
+            <input type="text" id="pagesOutputName" class="input-field" value="output_pages.zip" placeholder="output_pages.zip" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Sticky Footer -->
+      <div class="sidebar-footer">
+        <div class="summary-line" id="summaryLine">Sẵn sàng tách PDF</div>
+        <button type="button" class="btn-process" id="btnProcess">
+          <span id="btnProcessText">Tách PDF</span>
+          <span id="btnProcessIconWrap" style="display:inline-flex;align-items:center;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </span>
+        </button>
+        <div class="progress-wrap" id="progressWrap">
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="progressBarFill"></div>
+          </div>
+          <div class="progress-text" id="progressText">Đang xử lý...</div>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- Page Zoom Preview Modal -->
+  <div class="modal-backdrop" id="zoomModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="modal-title" id="zoomModalTitle">Xem trước trang 1</span>
+        <button type="button" class="modal-close" id="closeZoomModal" aria-label="Đóng">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body" id="zoomModalBody">
+        <canvas id="zoomCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Success Modal -->
+  <div class="modal-backdrop" id="successModal">
+    <div class="modal-card success-modal-card">
+      <div class="success-icon">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+      </div>
+      <h3 class="success-title">Tách PDF hoàn tất!</h3>
+      <p class="success-desc" id="successDesc">File kết quả đã được tự động tải xuống máy của bạn.</p>
+      <div class="success-actions">
+        <button type="button" class="btn-process" id="btnRedownload">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          Tải lại file kết quả
+        </button>
+        <button type="button" class="btn-ghost" id="btnContinueEditing" style="justify-content: center; padding: 11px;">
+          Tiếp tục chỉnh sửa file này
+        </button>
+        <button type="button" class="btn-ghost" id="btnUploadNewFromModal" style="justify-content: center; padding: 11px;">
+          Tách một file PDF khác
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      // ==========================================
+      // Configuration & State
+      // ==========================================
+      const RANGE_COLORS = ['#e5322d', '#2563eb', '#16a34a', '#9333ea', '#ea580c', '#0891b2'];
+
+      // Configure PDF.js worker safely for both http(s) and local file://
+      if (window.pdfjsLib) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+
+      const state = {
+        file: null,
+        fileBytes: null,      // Uint8Array for pdf-lib
+        pdfJsDoc: null,       // PDF.js document for previews
+        totalPages: 0,
+        mode: 'range',        // 'range' | 'pages'
+        rangeSubMode: 'custom', // 'custom' | 'fixed'
+        ranges: [{ start: 1, end: 1 }],
+        fixedStep: 1,
+        mergeRanges: false,
+        pagesSubMode: 'all',  // 'all' | 'select'
+        selectedPages: new Set(),
+        mergeSelectedPages: false,
+        thumbCache: new Map(), // pageNum -> dataURL
+        lastDownload: null,    // { url, filename }
+        isProcessing: false,
+        renderObserver: null
+      };
+
+      // ==========================================
+      // DOM References
+      // ==========================================
+      const $ = (id) => document.getElementById(id);
+
+      const uploadScreen = $('uploadScreen');
+      const workspace = $('workspace');
+      const dropzone = $('dropzone');
+      const fileInput = $('fileInput');
+      const btnSelectFile = $('btnSelectFile');
+      const btnChangeFileTop = $('btnChangeFileTop');
+      const brandReset = $('brandReset');
+
+      const fileNameDisplay = $('fileNameDisplay');
+      const fileStatsDisplay = $('fileStatsDisplay');
+      const previewContent = $('previewContent');
+      const toolbarHint = $('toolbarHint');
+
+      const tabRange = $('tabRange');
+      const tabPages = $('tabPages');
+      const panelRange = $('panelRange');
+      const panelPages = $('panelPages');
+
+      const subCustomRange = $('subCustomRange');
+      const subFixedRange = $('subFixedRange');
+      const customRangeSection = $('customRangeSection');
+      const fixedRangeSection = $('fixedRangeSection');
+      const rangesList = $('rangesList');
+      const btnAddRange = $('btnAddRange');
+      const fixedStepInput = $('fixedStepInput');
+      const fixedRangeInfo = $('fixedRangeInfo');
+      const mergeRangesWrap = $('mergeRangesWrap');
+      const chkMergeRanges = $('chkMergeRanges');
+      const rangeOutputName = $('rangeOutputName');
+
+      const subAllPages = $('subAllPages');
+      const subSelectPages = $('subSelectPages');
+      const allPagesSection = $('allPagesSection');
+      const selectPagesSection = $('selectPagesSection');
+      const allPagesInfo = $('allPagesInfo');
+      const pagesExpressionInput = $('pagesExpressionInput');
+      const btnSelectAllPages = $('btnSelectAllPages');
+      const btnClearAllPages = $('btnClearAllPages');
+      const chkMergeSelectedPages = $('chkMergeSelectedPages');
+      const pagesOutputName = $('pagesOutputName');
+
+      const summaryLine = $('summaryLine');
+      const btnProcess = $('btnProcess');
+      const btnProcessText = $('btnProcessText');
+      const btnProcessIconWrap = $('btnProcessIconWrap');
+      const progressWrap = $('progressWrap');
+      const progressBarFill = $('progressBarFill');
+      const progressText = $('progressText');
+
+      const zoomModal = $('zoomModal');
+      const zoomModalTitle = $('zoomModalTitle');
+      const zoomCanvas = $('zoomCanvas');
+      const closeZoomModal = $('closeZoomModal');
+
+      const successModal = $('successModal');
+      const successDesc = $('successDesc');
+      const btnRedownload = $('btnRedownload');
+      const btnContinueEditing = $('btnContinueEditing');
+      const btnUploadNewFromModal = $('btnUploadNewFromModal');
+      const toastEl = $('toast');
+
+      // ==========================================
+      // Helpers
+      // ==========================================
+      let toastTimer = null;
+      function showToast(msg, isError = false) {
+        toastEl.textContent = msg;
+        toastEl.classList.toggle('error', isError);
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3600);
+      }
+
+      function formatBytes(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+      }
+
+      function ensureExtension(name, ext) {
+        const cleaned = (name || '').trim() || (ext === '.zip' ? 'output_pages.zip' : 'ketqua.pdf');
+        const lower = cleaned.toLowerCase();
+        if (lower.endsWith(ext)) return cleaned;
+        const stripped = cleaned.replace(/\.(pdf|zip)$/i, '');
+        return stripped + ext;
+      }
+
+      function getEffectiveRanges() {
+        if (state.rangeSubMode === 'custom') {
+          return state.ranges.map((r) => ({
+            start: parseInt(r.start, 10),
+            end: parseInt(r.end, 10)
+          }));
+        } else {
+          const step = Math.max(1, parseInt(state.fixedStep, 10) || 1);
+          const result = [];
+          for (let s = 1; s <= state.totalPages; s += step) {
+            result.push({ start: s, end: Math.min(s + step - 1, state.totalPages) });
+          }
+          return result;
+        }
+      }
+
+      function validateRange(r) {
+        if (Number.isNaN(r.start) || Number.isNaN(r.end)) {
+          return 'Vui lòng nhập số trang hợp lệ.';
+        }
+        if (r.start < 1 || r.end > state.totalPages || r.start > r.end) {
+          return `Khoảng trang không hợp lệ (chỉ từ 1 đến ${state.totalPages}).`;
+        }
+        return null;
+      }
+
+      function formatSelectedPagesExpression(set) {
+        const sorted = Array.from(set).sort((a, b) => a - b);
+        if (!sorted.length) return '';
+        const parts = [];
+        let start = sorted[0];
+        let prev = sorted[0];
+        for (let i = 1; i <= sorted.length; i++) {
+          const curr = sorted[i];
+          if (curr === prev + 1) {
+            prev = curr;
+          } else {
+            parts.push(start === prev ? `${start}` : `${start}-${prev}`);
+            start = curr;
+            prev = curr;
+          }
+        }
+        return parts.join(', ');
+      }
+
+      function parsePagesExpression(expr) {
+        const result = new Set();
+        if (!expr || !expr.trim()) return result;
+        const tokens = expr.split(/[,;]+/);
+        for (const raw of tokens) {
+          const token = raw.trim();
+          if (!token) continue;
+          const matchRange = token.match(/^(\d+)\s*-\s*(\d+)$/);
+          if (matchRange) {
+            let a = parseInt(matchRange[1], 10);
+            let b = parseInt(matchRange[2], 10);
+            if (a > b) [a, b] = [b, a];
+            for (let p = Math.max(1, a); p <= Math.min(state.totalPages, b); p++) {
+              result.add(p);
+            }
+          } else if (/^\d+$/.test(token)) {
+            const p = parseInt(token, 10);
+            if (p >= 1 && p <= state.totalPages) result.add(p);
+          }
+        }
+        return result;
+      }
+
+      // ==========================================
+      // File Loading
+      // ==========================================
+      async function handleFile(file) {
+        if (!file) return;
+        if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+          showToast('Vui lòng chọn đúng định dạng tệp PDF (.pdf).', true);
+          return;
+        }
+        if (!window.PDFLib || !window.JSZip) {
+          showToast('Không tải được thư viện xử lý PDF. Vui lòng kiểm tra kết nối mạng.', true);
+          return;
+        }
+
+        try {
+          showToast('Đang đọc file PDF...');
+          const arrayBuffer = await file.arrayBuffer();
+          const bytesForPdfLib = new Uint8Array(arrayBuffer.slice(0));
+          const bytesForPdfJs = new Uint8Array(arrayBuffer.slice(0));
+
+          // Verify with pdf-lib
+          const pdfDoc = await PDFLib.PDFDocument.load(bytesForPdfLib, { ignoreEncryption: false });
+          const totalPages = pdfDoc.getPageCount();
+
+          if (totalPages < 1) {
+            showToast('File PDF này không có trang nào.', true);
+            return;
+          }
+
+          // Load with PDF.js for visual thumbnails (with automatic fallback for local file://)
+          let pdfJsDoc = null;
+          if (window.pdfjsLib) {
+            try {
+              pdfJsDoc = await pdfjsLib.getDocument({
+                data: bytesForPdfJs.slice(0),
+                disableWorker: location.protocol === 'file:'
+              }).promise;
+            } catch (err) {
+              try {
+                pdfJsDoc = await pdfjsLib.getDocument({
+                  data: bytesForPdfJs.slice(0),
+                  disableWorker: true
+                }).promise;
+              } catch (err2) {
+                console.warn('PDF.js preview unavailable, using fallback cards:', err2);
+              }
+            }
+          }
+
+          // Clean previous download blob URL
+          if (state.lastDownload?.url) {
+            URL.revokeObjectURL(state.lastDownload.url);
+            state.lastDownload = null;
+          }
+
+          // Initialize state
+          state.file = file;
+          state.fileBytes = bytesForPdfLib;
+          state.pdfJsDoc = pdfJsDoc;
+          state.totalPages = totalPages;
+          state.thumbCache.clear();
+          state.ranges = [{ start: 1, end: totalPages }];
+          state.fixedStep = Math.min(2, totalPages);
+          state.selectedPages = new Set(Array.from({ length: totalPages }, (_, i) => i + 1));
+
+          // Update UI
+          fileNameDisplay.textContent = file.name;
+          fileStatsDisplay.textContent = `${totalPages} trang • ${formatBytes(file.size)}`;
+          fixedStepInput.max = totalPages;
+          fixedStepInput.value = state.fixedStep;
+          pagesExpressionInput.value = formatSelectedPagesExpression(state.selectedPages);
+
+          uploadScreen.style.display = 'none';
+          workspace.classList.add('active');
+          btnChangeFileTop.style.display = 'inline-flex';
+
+          renderAll();
+          showToast(`Đã tải xong "${file.name}" (${totalPages} trang).`);
+        } catch (err) {
+          console.error(err);
+          const msg = err?.message?.toLowerCase().includes('encrypted')
+            ? 'File PDF đang được đặt mật khẩu bảo vệ nên không thể tách.'
+            : 'Không thể đọc file PDF này. File có thể bị hỏng.';
+          showToast(msg, true);
+        }
+      }
+
+      // ==========================================
+      // Thumbnail Rendering (Lazy + Cached)
+      // ==========================================
+      async function renderThumbIntoContainer(pageNum, wrapEl) {
+        if (!wrapEl) return;
+
+        // If already cached as image dataURL
+        if (state.thumbCache.has(pageNum)) {
+          wrapEl.innerHTML = '';
+          const img = document.createElement('img');
+          img.src = state.thumbCache.get(pageNum);
+          img.alt = `Trang ${pageNum}`;
+          img.style.maxWidth = '100%';
+          img.style.maxHeight = '100%';
+          img.style.display = 'block';
+          wrapEl.appendChild(img);
+          return;
+        }
+
+        if (!state.pdfJsDoc) {
+          wrapEl.innerHTML = `<div class="thumb-placeholder"><strong>Trang ${pageNum}</strong></div>`;
+          return;
+        }
+
+        try {
+          const page = await state.pdfJsDoc.getPage(pageNum);
+          const unscaledViewport = page.getViewport({ scale: 1 });
+          const targetWidth = 260;
+          const scale = targetWidth / unscaledViewport.width;
+          const viewport = page.getViewport({ scale });
+
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.floor(viewport.width);
+          canvas.height = Math.floor(viewport.height);
+          const ctx = canvas.getContext('2d', { alpha: false });
+
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          state.thumbCache.set(pageNum, dataUrl);
+
+          if (wrapEl.isConnected) {
+            wrapEl.innerHTML = '';
+            const img = document.createElement('img');
+            img.src = dataUrl;
+            img.alt = `Trang ${pageNum}`;
+            img.style.maxWidth = '100%';
+            img.style.maxHeight = '100%';
+            img.style.display = 'block';
+            wrapEl.appendChild(img);
+          }
+        } catch (err) {
+          if (wrapEl.isConnected) {
+            wrapEl.innerHTML = `<div class="thumb-placeholder">Trang ${pageNum}</div>`;
+          }
+        }
+      }
+
+      function setupLazyThumbObserver() {
+        if (state.renderObserver) {
+          state.renderObserver.disconnect();
+        }
+        const targets = previewContent.querySelectorAll('.page-thumb-wrap[data-page]');
+        if (!('IntersectionObserver' in window)) {
+          targets.forEach((el) => renderThumbIntoContainer(Number(el.dataset.page), el));
+          return;
+        }
+        state.renderObserver = new IntersectionObserver(
+          (entries, obs) => {
+            for (const entry of entries) {
+              if (entry.isIntersecting) {
+                const el = entry.target;
+                obs.unobserve(el);
+                renderThumbIntoContainer(Number(el.dataset.page), el);
+              }
+            }
+          },
+          { rootMargin: '250px' }
+        );
+        targets.forEach((el) => state.renderObserver.observe(el));
+      }
+
+      function createPageCardElement(pageNum, options = {}) {
+        const { selectable = false, selected = false, showCheck = false, highlightColor = null } = options;
+        const card = document.createElement('div');
+        card.className = 'page-card';
+        card.dataset.page = pageNum;
+        if (selectable) card.classList.add('selectable');
+        if (selected) card.classList.add('selected');
+        if (highlightColor) {
+          card.style.borderColor = highlightColor;
+        }
+
+        if (showCheck) {
+          const check = document.createElement('div');
+          check.className = 'check-badge';
+          check.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+          card.appendChild(check);
+        }
+
+        const zoomBtn = document.createElement('button');
+        zoomBtn.type = 'button';
+        zoomBtn.className = 'zoom-btn';
+        zoomBtn.title = `Phóng to trang ${pageNum}`;
+        zoomBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>`;
+        zoomBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openZoomPreview(pageNum);
+        });
+        card.appendChild(zoomBtn);
+
+        const thumbWrap = document.createElement('div');
+        thumbWrap.className = 'page-thumb-wrap';
+        thumbWrap.dataset.page = pageNum;
+        thumbWrap.innerHTML = `<div class="thumb-placeholder">Trang ${pageNum}</div>`;
+        card.appendChild(thumbWrap);
+
+        const label = document.createElement('div');
+        label.className = 'page-number-label';
+        label.textContent = `Trang ${pageNum}`;
+        card.appendChild(label);
+
+        if (selectable) {
+          card.addEventListener('click', () => {
+            if (state.selectedPages.has(pageNum)) {
+              state.selectedPages.delete(pageNum);
+            } else {
+              state.selectedPages.add(pageNum);
+            }
+            card.classList.toggle('selected', state.selectedPages.has(pageNum));
+            pagesExpressionInput.value = formatSelectedPagesExpression(state.selectedPages);
+            updateSummaryAndButton();
+          });
+        }
+
+        return card;
+      }
+
+      // ==========================================
+      // Zoom Preview Modal
+      // ==========================================
+      async function openZoomPreview(pageNum) {
+        if (!state.pdfJsDoc) {
+          showToast('Không thể xem trước trang này khi ngoại tuyến.', true);
+          return;
+        }
+        zoomModalTitle.textContent = `Xem trước — Trang ${pageNum} / ${state.totalPages}`;
+        zoomModal.classList.add('active');
+
+        try {
+          const page = await state.pdfJsDoc.getPage(pageNum);
+          const unscaled = page.getViewport({ scale: 1 });
+          const maxWidth = Math.min(window.innerWidth * 0.82, 760);
+          const scale = maxWidth / unscaled.width;
+          const viewport = page.getViewport({ scale });
+
+          zoomCanvas.width = Math.floor(viewport.width);
+          zoomCanvas.height = Math.floor(viewport.height);
+          const ctx = zoomCanvas.getContext('2d', { alpha: false });
+          await page.render({ canvasContext: ctx, viewport }).promise;
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      // ==========================================
+      // Render Sidebar & Preview Workspace
+      // ==========================================
+      function renderRangesSidebar() {
+        rangesList.innerHTML = '';
+        state.ranges.forEach((range, idx) => {
+          const color = RANGE_COLORS[idx % RANGE_COLORS.length];
+          const err = validateRange({ start: parseInt(range.start, 10), end: parseInt(range.end, 10) });
+
+          const item = document.createElement('div');
+          item.className = 'range-item' + (err ? ' invalid' : '');
+
+          item.innerHTML = `
+            <div class="range-item-top">
+              <div class="range-item-label">
+                <span class="range-color-dot" style="background:${color};"></span>
+                Khoảng ${idx + 1}
+              </div>
+              ${state.ranges.length > 1 ? `
+                <button type="button" class="btn-remove-range" data-idx="${idx}" title="Xóa khoảng này">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                </button>` : ''}
+            </div>
+            <div class="range-inputs">
+              <div class="input-group">
+                <label>Từ trang</label>
+                <input type="number" class="input-field range-start" data-idx="${idx}" min="1" max="${state.totalPages}" value="${range.start}" />
+              </div>
+              <div class="input-group">
+                <label>Đến trang</label>
+                <input type="number" class="input-field range-end" data-idx="${idx}" min="1" max="${state.totalPages}" value="${range.end}" />
+              </div>
+            </div>
+            ${err ? `<div class="range-error-msg">${err}</div>` : ''}
+          `;
+
+          rangesList.appendChild(item);
+        });
+
+        // Wire range events
+        rangesList.querySelectorAll('.range-start').forEach((input) => {
+          input.addEventListener('input', (e) => {
+            const idx = Number(e.target.dataset.idx);
+            state.ranges[idx].start = e.target.value;
+            renderRangePreview();
+            updateRangeValidationInPlace();
+            updateSummaryAndButton();
+          });
+        });
+
+        rangesList.querySelectorAll('.range-end').forEach((input) => {
+          input.addEventListener('input', (e) => {
+            const idx = Number(e.target.dataset.idx);
+            state.ranges[idx].end = e.target.value;
+            renderRangePreview();
+            updateRangeValidationInPlace();
+            updateSummaryAndButton();
+          });
+        });
+
+        rangesList.querySelectorAll('.btn-remove-range').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            const idx = Number(e.currentTarget.dataset.idx);
+            state.ranges.splice(idx, 1);
+            renderAll();
+          });
+        });
+      }
+
+      function updateRangeValidationInPlace() {
+        const items = rangesList.querySelectorAll('.range-item');
+        items.forEach((item, idx) => {
+          const r = state.ranges[idx];
+          const err = validateRange({ start: parseInt(r.start, 10), end: parseInt(r.end, 10) });
+          item.classList.toggle('invalid', Boolean(err));
+          let errEl = item.querySelector('.range-error-msg');
+          if (err) {
+            if (!errEl) {
+              errEl = document.createElement('div');
+              errEl.className = 'range-error-msg';
+              item.appendChild(errEl);
+            }
+            errEl.textContent = err;
+          } else if (errEl) {
+            errEl.remove();
+          }
+        });
+      }
+
+      function renderRangePreview() {
+        previewContent.innerHTML = '';
+        const ranges = getEffectiveRanges();
+        const container = document.createElement('div');
+        container.className = 'ranges-preview-container';
+
+        ranges.forEach((r, idx) => {
+          const color = RANGE_COLORS[idx % RANGE_COLORS.length];
+          const err = validateRange(r);
+          const box = document.createElement('div');
+          box.className = 'range-group-box' + (err ? ' invalid' : '');
+
+          const header = document.createElement('div');
+          header.className = 'range-group-header';
+          const count = err ? 0 : r.end - r.start + 1;
+          header.innerHTML = `
+            <div class="range-group-title">
+              <span class="range-color-dot" style="background:${color};"></span>
+              Khoảng ${idx + 1}
+            </div>
+            <div class="range-group-meta">
+              ${err ? `<span style="color:var(--primary);">${err}</span>` : `Trang ${r.start} – ${r.end} (${count} trang)`}
+            </div>
+          `;
+          box.appendChild(header);
+
+          if (!err) {
+            const row = document.createElement('div');
+            row.className = 'range-cards-row';
+
+            // Just like iLovePDF: if range has <= 4 pages show all, otherwise show start, ellipsis, end
+            if (count <= 4) {
+              for (let p = r.start; p <= r.end; p++) {
+                const card = createPageCardElement(p, { highlightColor: color });
+                card.style.width = '148px';
+                row.appendChild(card);
+              }
+            } else {
+              const firstCard = createPageCardElement(r.start, { highlightColor: color });
+              firstCard.style.width = '148px';
+              row.appendChild(firstCard);
+
+              const ellipsis = document.createElement('div');
+              ellipsis.className = 'range-ellipsis';
+              ellipsis.innerHTML = `<div class="range-ellipsis-dots">•••</div><span>+${count - 2} trang ở giữa</span>`;
+              row.appendChild(ellipsis);
+
+              const lastCard = createPageCardElement(r.end, { highlightColor: color });
+              lastCard.style.width = '148px';
+              row.appendChild(lastCard);
+            }
+            box.appendChild(row);
+          }
+
+          container.appendChild(box);
+        });
+
+        previewContent.appendChild(container);
+        setupLazyThumbObserver();
+      }
+
+      function renderPagesPreview() {
+        previewContent.innerHTML = '';
+        const grid = document.createElement('div');
+        grid.className = 'pages-grid';
+        const isSelectMode = state.pagesSubMode === 'select';
+
+        for (let p = 1; p <= state.totalPages; p++) {
+          const isSelected = isSelectMode ? state.selectedPages.has(p) : true;
+          const card = createPageCardElement(p, {
+            selectable: isSelectMode,
+            selected: isSelected,
+            showCheck: true
+          });
+          grid.appendChild(card);
+        }
+
+        previewContent.appendChild(grid);
+        setupLazyThumbObserver();
+      }
+
+      function updateOutputNameDefaults() {
+        if (state.mode === 'range') {
+          const ranges = getEffectiveRanges();
+          const willBeZip = ranges.length > 1 && !state.mergeRanges;
+          const cur = rangeOutputName.value.trim();
+          if (willBeZip && cur.toLowerCase().endsWith('.pdf')) {
+            rangeOutputName.value = cur.replace(/\.pdf$/i, '.zip');
+          } else if (!willBeZip && cur.toLowerCase().endsWith('.zip')) {
+            rangeOutputName.value = cur.replace(/\.zip$/i, '.pdf');
+          }
+        } else {
+          const willBePdf =
+            state.pagesSubMode === 'select' &&
+            (state.mergeSelectedPages || state.selectedPages.size === 1);
+          const cur = pagesOutputName.value.trim();
+          if (willBePdf && cur.toLowerCase().endsWith('.zip')) {
+            pagesOutputName.value = cur.replace(/\.zip$/i, '.pdf');
+          } else if (!willBePdf && cur.toLowerCase().endsWith('.pdf')) {
+            pagesOutputName.value = cur.replace(/\.pdf$/i, '.zip');
+          }
+        }
+      }
+
+      function updateSummaryAndButton() {
+        updateOutputNameDefaults();
+
+        if (state.mode === 'range') {
+          const ranges = getEffectiveRanges();
+          const hasInvalid = ranges.some((r) => validateRange(r) !== null);
+          mergeRangesWrap.style.display = state.rangeSubMode === 'custom' && ranges.length > 1 ? 'flex' : 'none';
+
+          if (state.rangeSubMode === 'fixed') {
+            fixedRangeInfo.innerHTML = `File sẽ được chia thành <strong>${ranges.length} file PDF</strong> (mỗi file tối đa ${Math.max(1, parseInt(state.fixedStep, 10) || 1)} trang).`;
+          }
+
+          if (hasInvalid || ranges.length === 0) {
+            summaryLine.innerHTML = `<span style="color:var(--primary);font-weight:600;">Vui lòng kiểm tra lại khoảng trang hợp lệ.</span>`;
+            btnProcess.disabled = true;
+            return;
+          }
+
+          btnProcess.disabled = false;
+          const totalExportedPages = ranges.reduce((acc, r) => acc + (r.end - r.start + 1), 0);
+
+          if (ranges.length === 1) {
+            summaryLine.innerHTML = `Sẽ tạo <strong>1 file PDF</strong> gồm <strong>${totalExportedPages} trang</strong> (trang ${ranges[0].start}–${ranges[0].end}).`;
+          } else if (state.mergeRanges && state.rangeSubMode === 'custom') {
+            summaryLine.innerHTML = `Sẽ gộp ${ranges.length} khoảng thành <strong>1 file PDF</strong> (${totalExportedPages} trang).`;
+          } else {
+            summaryLine.innerHTML = `Sẽ tạo <strong>1 file ZIP</strong> chứa <strong>${ranges.length} file PDF</strong> riêng biệt.`;
+          }
+        } else {
+          if (state.pagesSubMode === 'all') {
+            btnProcess.disabled = false;
+            summaryLine.innerHTML = `Sẽ tách toàn bộ thành <strong>${state.totalPages} file PDF</strong> riêng lẻ (trang_1.pdf … trang_${state.totalPages}.pdf) trong 1 file ZIP.`;
+          } else {
+            const count = state.selectedPages.size;
+            if (count === 0) {
+              btnProcess.disabled = true;
+              summaryLine.innerHTML = `<span style="color:var(--primary);font-weight:600;">Hãy bấm vào ít nhất 1 trang để tách.</span>`;
+            } else {
+              btnProcess.disabled = false;
+              if (state.mergeSelectedPages || count === 1) {
+                summaryLine.innerHTML = `Sẽ tạo <strong>1 file PDF</strong> gồm <strong>${count} trang</strong> đã chọn.`;
+              } else {
+                summaryLine.innerHTML = `Sẽ tạo <strong>1 file ZIP</strong> chứa <strong>${count} file PDF</strong> riêng lẻ.`;
+              }
+            }
+          }
+        }
+      }
+
+      function renderAll() {
+        // Tabs visibility
+        tabRange.classList.toggle('active', state.mode === 'range');
+        tabPages.classList.toggle('active', state.mode === 'pages');
+        panelRange.style.display = state.mode === 'range' ? 'flex' : 'none';
+        panelPages.style.display = state.mode === 'pages' ? 'flex' : 'none';
+
+        if (state.mode === 'range') {
+          subCustomRange.classList.toggle('active', state.rangeSubMode === 'custom');
+          subFixedRange.classList.toggle('active', state.rangeSubMode === 'fixed');
+          customRangeSection.style.display = state.rangeSubMode === 'custom' ? 'flex' : 'none';
+          fixedRangeSection.style.display = state.rangeSubMode === 'fixed' ? 'flex' : 'none';
+          toolbarHint.innerHTML = `<span style="font-size:13px;color:var(--text-muted);">Hiển thị trực quan các khoảng trang sẽ được cắt</span>`;
+
+          renderRangesSidebar();
+          renderRangePreview();
+        } else {
+          subAllPages.classList.toggle('active', state.pagesSubMode === 'all');
+          subSelectPages.classList.toggle('active', state.pagesSubMode === 'select');
+          allPagesSection.style.display = state.pagesSubMode === 'all' ? 'block' : 'none';
+          selectPagesSection.style.display = state.pagesSubMode === 'select' ? 'flex' : 'none';
+          allPagesInfo.innerHTML = `Mỗi trang trong tổng số <strong>${state.totalPages} trang</strong> sẽ được tách thành một file riêng lẻ (<strong>trang_1.pdf</strong> đến <strong>trang_${state.totalPages}.pdf</strong>) và nén thành 1 file ZIP.`;
+          toolbarHint.innerHTML =
+            state.pagesSubMode === 'select'
+              ? `<span style="font-size:13px;color:var(--primary);font-weight:600;">Nhấp vào từng trang bên dưới để chọn hoặc bỏ chọn</span>`
+              : `<span style="font-size:13px;color:var(--text-muted);">Tất cả ${state.totalPages} trang sẽ được tách riêng lẻ</span>`;
+
+          renderPagesPreview();
+        }
+
+        updateSummaryAndButton();
+      }
+
+      // ==========================================
+      // Core PDF Splitting Logic (mirrors cut_pdf.py)
+      // ==========================================
+      function triggerDownload(blob, filename) {
+        if (state.lastDownload?.url) {
+          URL.revokeObjectURL(state.lastDownload.url);
+        }
+        const url = URL.createObjectURL(blob);
+        state.lastDownload = { url, filename };
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      function setProgress(percent, text) {
+        progressBarFill.style.width = `${percent}%`;
+        progressText.textContent = text;
+      }
+
+      async function createPdfFromPageIndices(srcDoc, zeroBasedIndices) {
+        const newDoc = await PDFLib.PDFDocument.create();
+        const copiedPages = await newDoc.copyPages(srcDoc, zeroBasedIndices);
+        copiedPages.forEach((p) => newDoc.addPage(p));
+        return await newDoc.save();
+      }
+
+      async function processSplit() {
+        if (state.isProcessing || !state.fileBytes) return;
+        state.isProcessing = true;
+        btnProcess.disabled = true;
+        btnProcessText.textContent = 'Đang tách PDF...';
+        btnProcessIconWrap.innerHTML = '<div class="spinner"></div>';
+        progressWrap.classList.add('active');
+        setProgress(10, 'Đang nạp cấu trúc PDF gốc...');
+
+        try {
+          const srcDoc = await PDFLib.PDFDocument.load(state.fileBytes);
+          let finalBlob = null;
+          let finalName = '';
+          let descMessage = '';
+
+          if (state.mode === 'range') {
+            const ranges = getEffectiveRanges();
+            const shouldMerge = state.rangeSubMode === 'custom' && state.mergeRanges && ranges.length > 1;
+
+            if (ranges.length === 1) {
+              // Exact equivalent of cat_khoang_trang()
+              const r = ranges[0];
+              setProgress(45, `Đang cắt từ trang ${r.start} đến trang ${r.end}...`);
+              const indices = [];
+              for (let p = r.start - 1; p < r.end; p++) indices.push(p);
+              const bytes = await createPdfFromPageIndices(srcDoc, indices);
+              finalBlob = new Blob([bytes], { type: 'application/pdf' });
+              finalName = ensureExtension(rangeOutputName.value, '.pdf');
+              descMessage = `Đã cắt thành công trang ${r.start}–${r.end} vào file "${finalName}".`;
+            } else if (shouldMerge) {
+              setProgress(45, `Đang gộp ${ranges.length} khoảng trang...`);
+              const indices = [];
+              ranges.forEach((r) => {
+                for (let p = r.start - 1; p < r.end; p++) indices.push(p);
+              });
+              const bytes = await createPdfFromPageIndices(srcDoc, indices);
+              finalBlob = new Blob([bytes], { type: 'application/pdf' });
+              finalName = ensureExtension(rangeOutputName.value, '.pdf');
+              descMessage = `Đã gộp ${ranges.length} khoảng (${indices.length} trang) vào file "${finalName}".`;
+            } else {
+              const zip = new JSZip();
+              for (let i = 0; i < ranges.length; i++) {
+                const r = ranges[i];
+                const pct = 15 + Math.round(((i + 1) / ranges.length) * 70);
+                setProgress(pct, `Đang tạo khoảng ${i + 1}/${ranges.length} (trang ${r.start}–${r.end})...`);
+                const indices = [];
+                for (let p = r.start - 1; p < r.end; p++) indices.push(p);
+                const bytes = await createPdfFromPageIndices(srcDoc, indices);
+                zip.file(`khoang_${i + 1}_trang_${r.start}-${r.end}.pdf`, bytes);
+              }
+              setProgress(92, 'Đang nén thành file ZIP...');
+              finalBlob = await zip.generateAsync({ type: 'blob' });
+              finalName = ensureExtension(rangeOutputName.value, '.zip');
+              descMessage = `Đã tách thành ${ranges.length} file PDF và đóng gói vào "${finalName}".`;
+            }
+          } else {
+            // Mode 2: tach_tung_trang() or selected pages
+            const targetPages =
+              state.pagesSubMode === 'all'
+                ? Array.from({ length: state.totalPages }, (_, i) => i + 1)
+                : Array.from(state.selectedPages).sort((a, b) => a - b);
+
+            const singlePdfOutput =
+              state.pagesSubMode === 'select' && (state.mergeSelectedPages || targetPages.length === 1);
+
+            if (singlePdfOutput) {
+              setProgress(50, `Đang xuất ${targetPages.length} trang đã chọn...`);
+              const indices = targetPages.map((p) => p - 1);
+              const bytes = await createPdfFromPageIndices(srcDoc, indices);
+              finalBlob = new Blob([bytes], { type: 'application/pdf' });
+              finalName = ensureExtension(pagesOutputName.value, '.pdf');
+              descMessage = `Đã trích xuất ${targetPages.length} trang đã chọn vào file "${finalName}".`;
+            } else {
+              const zip = new JSZip();
+              for (let i = 0; i < targetPages.length; i++) {
+                const pageNum = targetPages[i];
+                const pct = 15 + Math.round(((i + 1) / targetPages.length) * 70);
+                setProgress(pct, `Đang tách trang ${pageNum} (${i + 1}/${targetPages.length})...`);
+                const bytes = await createPdfFromPageIndices(srcDoc, [pageNum - 1]);
+                zip.file(`trang_${pageNum}.pdf`, bytes);
+              }
+              setProgress(92, 'Đang nén thành file ZIP...');
+              finalBlob = await zip.generateAsync({ type: 'blob' });
+              finalName = ensureExtension(pagesOutputName.value, '.zip');
+              descMessage = `Đã tách ${targetPages.length} trang riêng lẻ (trang_1.pdf …) vào file "${finalName}".`;
+            }
+          }
+
+          setProgress(100, 'Hoàn tất!');
+          triggerDownload(finalBlob, finalName);
+
+          successDesc.textContent = descMessage;
+          successModal.classList.add('active');
+        } catch (err) {
+          console.error(err);
+          showToast('Đã xảy ra lỗi khi tách PDF: ' + (err.message || 'Không xác định'), true);
+        } finally {
+          state.isProcessing = false;
+          btnProcessText.textContent = 'Tách PDF';
+          btnProcessIconWrap.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>`;
+          setTimeout(() => {
+            progressWrap.classList.remove('active');
+            setProgress(0, '');
+          }, 500);
+          updateSummaryAndButton();
+        }
+      }
+
+      // ==========================================
+      // Event Listeners
+      // ==========================================
+      btnSelectFile.addEventListener('click', (e) => {
+        e.stopPropagation();
+        fileInput.click();
+      });
+
+      dropzone.addEventListener('click', () => fileInput.click());
+
+      ['dragenter', 'dragover'].forEach((evt) => {
+        dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropzone.classList.add('dragover');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((evt) => {
+        dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('dragover');
+        });
+      });
+
+      dropzone.addEventListener('drop', (e) => {
+        const file = e.dataTransfer?.files?.[0];
+        if (file) handleFile(file);
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (file) handleFile(file);
+        fileInput.value = '';
+      });
+
+      btnChangeFileTop.addEventListener('click', () => fileInput.click());
+
+      brandReset.addEventListener('click', () => {
+        if (!state.file) return;
+        workspace.classList.remove('active');
+        uploadScreen.style.display = 'flex';
+        btnChangeFileTop.style.display = 'none';
+      });
+
+      // Mode switching
+      tabRange.addEventListener('click', () => {
+        state.mode = 'range';
+        renderAll();
+      });
+
+      tabPages.addEventListener('click', () => {
+        state.mode = 'pages';
+        renderAll();
+      });
+
+      // Range sub-modes
+      subCustomRange.addEventListener('click', () => {
+        state.rangeSubMode = 'custom';
+        renderAll();
+      });
+
+      subFixedRange.addEventListener('click', () => {
+        state.rangeSubMode = 'fixed';
+        renderAll();
+      });
+
+      btnAddRange.addEventListener('click', () => {
+        const last = state.ranges[state.ranges.length - 1];
+        const nextStart = Math.min(state.totalPages, (parseInt(last?.end, 10) || 1) + 1);
+        state.ranges.push({ start: nextStart, end: state.totalPages });
+        renderAll();
+      });
+
+      fixedStepInput.addEventListener('input', (e) => {
+        state.fixedStep = Math.max(1, parseInt(e.target.value, 10) || 1);
+        renderRangePreview();
+        updateSummaryAndButton();
+      });
+
+      chkMergeRanges.addEventListener('change', (e) => {
+        state.mergeRanges = e.target.checked;
+        updateSummaryAndButton();
+      });
+
+      // Pages sub-modes
+      subAllPages.addEventListener('click', () => {
+        state.pagesSubMode = 'all';
+        renderAll();
+      });
+
+      subSelectPages.addEventListener('click', () => {
+        state.pagesSubMode = 'select';
+        renderAll();
+      });
+
+      pagesExpressionInput.addEventListener('input', (e) => {
+        state.selectedPages = parsePagesExpression(e.target.value);
+        // Update card highlights in place without re-rendering thumbnails
+        previewContent.querySelectorAll('.page-card').forEach((card) => {
+          const p = Number(card.dataset.page);
+          card.classList.toggle('selected', state.selectedPages.has(p));
+        });
+        updateSummaryAndButton();
+      });
+
+      btnSelectAllPages.addEventListener('click', () => {
+        state.selectedPages = new Set(Array.from({ length: state.totalPages }, (_, i) => i + 1));
+        pagesExpressionInput.value = formatSelectedPagesExpression(state.selectedPages);
+        renderPagesPreview();
+        updateSummaryAndButton();
+      });
+
+      btnClearAllPages.addEventListener('click', () => {
+        state.selectedPages.clear();
+        pagesExpressionInput.value = '';
+        renderPagesPreview();
+        updateSummaryAndButton();
+      });
+
+      chkMergeSelectedPages.addEventListener('change', (e) => {
+        state.mergeSelectedPages = e.target.checked;
+        updateSummaryAndButton();
+      });
+
+      // Process CTA
+      btnProcess.addEventListener('click', processSplit);
+
+      // Modals
+      closeZoomModal.addEventListener('click', () => zoomModal.classList.remove('active'));
+      zoomModal.addEventListener('click', (e) => {
+        if (e.target === zoomModal) zoomModal.classList.remove('active');
+      });
+
+      btnRedownload.addEventListener('click', () => {
+        if (!state.lastDownload) return;
+        const a = document.createElement('a');
+        a.href = state.lastDownload.url;
+        a.download = state.lastDownload.filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      });
+
+      btnContinueEditing.addEventListener('click', () => successModal.classList.remove('active'));
+      btnUploadNewFromModal.addEventListener('click', () => {
+        successModal.classList.remove('active');
+        fileInput.click();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          zoomModal.classList.remove('active');
+          successModal.classList.remove('active');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
